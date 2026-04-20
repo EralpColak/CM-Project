@@ -1,7 +1,6 @@
 import numpy as np
 import time
 
-
 def heavy_ball(grad_func,
                loss_func,
                theta0,

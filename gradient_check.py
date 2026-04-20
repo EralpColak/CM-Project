@@ -1,14 +1,12 @@
 import numpy as np
 from neural_network import TwoLayerNN
 
-
 def generate_small_dataset(n=5, d=4, seed=0):
     np.random.seed(seed)
     X = np.random.randn(n, d)
     true_w = np.random.randn(d)
     y = X @ true_w
     return X, y
-
 
 def finite_difference_gradient(nn, theta, X, y, eps=1e-6):
 
@@ -28,7 +26,6 @@ def finite_difference_gradient(nn, theta, X, y, eps=1e-6):
         grad_numeric[i] = (f_plus - f_minus) / (2 * eps)
 
     return grad_numeric
-
 
 def run_gradient_check():
 
@@ -55,7 +52,6 @@ def run_gradient_check():
 
     print("||g_analytic - g_numeric|| =", diff)
     print("Relative error =", relative_error)
-
 
 if __name__ == "__main__":
     run_gradient_check()

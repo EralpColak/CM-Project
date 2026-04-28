@@ -2,6 +2,7 @@
 
 First-Order Optimization Algorithms for Non-Smooth Neural Network Training
 Marcin Czarnecki (724616) · Eralp Colak (716712)
+Università di Pisa, AY 2025/2026
 
 ## Requirements
 
@@ -10,42 +11,56 @@ Marcin Czarnecki (724616) · Eralp Colak (716712)
 
 ## File overview
 
-Core modules
+Core modules:
 
-    neural_network.py        TwoLayerNN : forward, loss, gradient (backprop through ReLU)
-    heavy_ball_optimizer.py  Standalone Heavy Ball (kept for gradient_check import)
-    level_bundle.py          Level Bundle Method (full implementation)
+    neural_network.py        TwoLayerNN: forward, loss, gradient (backprop through ReLU,
+                             with σ'(0) = 0 convention).
+    heavy_ball_optimizer.py  Standalone Heavy Ball implementation kept for the
+                             gradient_check.py import.
+    level_bundle.py          Level Bundle Method (full implementation):
+                              - level-set and proximal variants
+                              - LP for f_low with infinity-norm trust region
+                              - QP via SLSQP
+                              - FIFO bundle pruning with centre preservation
+                              - aggregate-subgradient norm ‖ĝ_k‖ tracking
+                                (KKT-derived stationarity certificate)
     experiment_utils.py      Shared dataset generators, tracked GD/HB wrappers,
-                             and the run_all_three helper. Ensures identical
-                             theta_0 across algorithms and unified history format.
+                             and the run_all_three helper that ensures identical
+                             theta_0 across algorithms.
 
-Experiments
+Experiment scripts (each writes one or more PNG plots):
 
-    nn_experiment.py              Main three-way comparison (GD vs HB vs LBM)
-                                  on the medium NN instance. Produces the
-                                  four-panel diagnostic figure.
+    gradient_check.py        Finite-difference verification of TwoLayerNN.gradient.
+                             Relative error ~1e-9.
 
-    experiments_scaling.py        Phase 2 : problem-size, noise-level and
-                                  conditioning sweeps.
+    experiments_quadratic.py GD and HB on a strongly convex quadratic; checks
+                             that empirical convergence rates match Polyak's
+                             theoretical (κ−1)/(κ+1) and (√κ−1)/(√κ+1) to three
+                             digits.
 
-    experiments_sensitivity.py    Phase 3 : hyperparameter sensitivity of
-                                  each optimiser (alpha, beta, lambda, B_max,
-                                  proximal weight).
+    experiments_convex.py    LBM correctness check on the convex non-smooth
+                             problem min ‖A θ − b‖₁. The reference optimum is
+                             obtained by a secondary LP. Compares LBM against
+                             two tuned subgradient baselines (Polyak step,
+                             diminishing step). LBM reaches relative gap below
+                             10⁻¹³.
 
-    experiments_quadratic.py      Verifies the theoretical convergence rates
-                                  of GD and Heavy Ball on a strongly convex
-                                  quadratic against their empirical rates.
+    nn_experiment.py         Main four-panel comparison of GD, Heavy Ball and
+                             LBM on the medium NN instance (Section 5.1 of the
+                             report).
 
-    experiments_convex.py         Sanity check on a convex non-smooth problem
-                                  min ||A theta - b||_1. The LP-verified
-                                  optimum f* is recovered by LBM to ~1%.
+    experiments_scaling.py   Phase 2: problem size, noise level, and conditioning
+                             sweeps. Generates Figures 2–4 of the report.
 
-    gradient_check.py             Finite-difference check of TwoLayerNN.gradient.
-    test.py                       Miscellaneous scratch.
+    experiments_sensitivity.py   Phase 3: hyperparameter sensitivity for each
+                                 optimiser (α for GD, β for HB, λ / B_max / μ
+                                 for LBM). Generates Figures 5–9.
+
+    test.py                  Scratch / not part of the submission.
 
 ## How to run
 
-Runtime is on an ordinary CPU. Order of increasing wall-clock cost:
+Approximate runtime on an ordinary CPU:
 
     python gradient_check.py           #  < 1 s
     python experiments_quadratic.py    #  ~ 1 s
@@ -54,83 +69,43 @@ Runtime is on an ordinary CPU. Order of increasing wall-clock cost:
     python experiments_sensitivity.py  #  ~ 3 min
     python experiments_scaling.py      #  ~ 5 min
 
-Each experiment writes PNG plots to the current directory.
+Each script saves PNG plots in the working directory.
 
-## Level Bundle Method — implementation notes
+## Hyperparameters used in the main comparison (Section 4.5 of the report)
 
-The implementation in level_bundle.py follows the plan in Section 2.3 of
-the report. Key design choices:
+    Gradient Descent : α = 5 · 10⁻² (fixed step)
+    Heavy Ball       : α = 1 · 10⁻², β = 0.9
+    Level Bundle Method
+                     : λ = 0.5
+                       trust-region radius R = 2
+                       proximal weight μ = 0.5
+                       B_max = 25
+                       eps  = 1 · 10⁻¹⁰
+                       max_iter = 150
+    First-order budget : max_iter = 2000
 
-1. QP subproblem (solve_qp_subproblem)
-   Solved via scipy.optimize.minimize with method 'SLSQP'. Two modes:
+All comparisons start from the same θ₀ (seed 0, scale 10⁻²).
 
-   - Level-set mode (prox_weight = 0) :
-       minimise   0.5 * ||theta - theta_hat||^2
-       s.t.       m_k(theta) <= L_k
-     This is the standard variant of Lemarechal, Nemirovskii & Nesterov
-     (1995). For convex f the feasible set is non-empty because
-     L_k >= f_low = min m_k.
+## Key implementation notes
 
-   - Proximal mode (prox_weight = mu > 0) :
-       minimise   m_k(theta) + 0.5 * mu * ||theta - theta_hat||^2
-     This is the proximal-bundle variant (Kiwiel, 1985, Ch. 4).
-     For strongly non-convex f the level set can be empty or pathological;
-     the proximal penalty is the standard fallback.
+QP subproblem (level_bundle.py: solve_qp_subproblem)
+   Solved with scipy.optimize.minimize, method SLSQP. The constraint
+   callables are constructed via a default-argument idiom
+   (`lambda θ, bp=bp: …`) to avoid the standard Python late-binding
+   pitfall when capturing loop variables.
 
-   Step-acceptance test:
-   - Level-set mode : f_new <= L_k + tol  =>  serious step
-   - Proximal mode  : Armijo-style sufficient decrease against the
-                      model's predicted descent (m = 0.1)
+Lower bound (level_bundle.py: update_lower_bound)
+   The LP min_θ m_k(θ) is solved with scipy.optimize.linprog (HiGHS).
+   An infinity-norm trust region around θ̂_k keeps the LP bounded; without
+   it the cutting-plane model is unbounded below in high dimension.
 
-2. Lower bound (update_lower_bound)
-   min_theta m_k(theta) is computed by LP (scipy.optimize.linprog, HiGHS
-   solver). An infinity-norm trust region around theta_hat is added to the
-   LP to keep it well-posed: without it, the piecewise-linear model is
-   unbounded below whenever 0 is not in the convex hull of the bundle
-   subgradients.
+Aggregate subgradient (level_bundle.py: stored as 'aggr_grad_norm')
+   Computed from the proximal-QP KKT identity ĝ_k = μ (θ̂_k − θ_{k+1}).
+   This is the proper stationarity certificate for non-smooth
+   optimisation: the oracle norm ‖g_k‖ does NOT in general go to zero
+   at a stationary point, but ‖ĝ_k‖ does.
 
-3. Bundle management (prune_bundle)
-   FIFO on non-centre elements, with the current stability centre always
-   preserved (its cut is mathematically required for the model to be
-   consistent at theta_hat).
-
-## Main experimental findings
-
-MEDIUM NN instance (N=500, d=20, m=20, theta in R^441):
-    GD  : f = 9.9e-02   (2000 iter,  0.4 s)
-    HB  : f = 9.9e-02   (2000 iter,  0.4 s)
-    LBM : f = 1.3e-02   ( 150 iter,  6.1 s)
-
-    final subgradient norm : GD 0.11,  HB 0.12,  LBM 8.6e-3
-
-LBM reaches the lowest loss and lowest subgradient norm --- the latter is
-the practical stationarity indicator. Heavy Ball closes the iteration
-gap against GD when beta is tuned (see sens_HB_beta.png): beta=0.95
-drops the final loss from 8.1 to 0.025.
-
-CONVEX SANITY CHECK (min ||A theta - b||_1, n=30, m=80):
-    Reference LP optimum f* = 4.96
-    LBM (prox)           : 5.02   (gap to f* ~ 1.1%)
-    Plain subgradient    : 43.2   (stagnates far from optimum)
-
-Confirms that the implementation is correct in the setting where the
-theory of Lemarechal et al. (1995, Thm 3.1) applies.
-
-SCALING : see scaling_size.png, scaling_noise.png, scaling_conditioning.png.
-  - Per-iteration cost of LBM grows steeply with theta_dim (QP/LP cost
-    dominates).
-  - Noise level barely affects final loss ordering between algorithms.
-  - Ill-conditioning flattens all three algorithms to similar losses,
-    suggesting the optimiser is no longer the bottleneck there.
-
-SENSITIVITY : see sens_GD_alpha.png, sens_HB_beta.png,
-sens_LBM_lambda.png, sens_LBM_Bmax.png, sens_LBM_prox.png.
-  - GD step size : from 1e-5 to 5e-3 spans two orders of magnitude in
-    final loss.
-  - HB momentum  : beta = 0 is worst (no acceleration), beta = 0.95 best.
-  - LBM lambda   : largely inactive in proximal mode (the Armijo test does
-    not depend on L_k); we run this sweep in level-set mode.
-  - LBM B_max    : per-iteration time grows linearly; larger bundle can
-    preserve outdated cuts and hurt accuracy.
-  - LBM mu       : clear sweet spot at mu ~ 0.5 -- 1; too small -> oversized
-    steps, too large -> negligible motion.
+Bundle pruning (level_bundle.py: prune_bundle)
+   FIFO on non-centre cuts, with the cut at the current stability centre
+   always preserved. Tested against a linearisation-error heuristic
+   which interacts poorly with long stretches of null steps.

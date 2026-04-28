@@ -22,37 +22,41 @@ def run_one(N, d, noise_std, condition, m=20, verbose=True):
                         condition=condition, seed=42)
     theta0 = make_theta0(theta_dim, seed=0)
 
-    # Iteration budget. On bigger problems LBM needs more serious steps
-    # to close the gap; each iteration is expensive but the number of
-    # iterations does not need to grow as much as for first-order methods.
-    max_iter_fo  = 1500
-    max_iter_lbm = 100
+    # Iteration budget. Each LBM iteration is substantially more expensive
+    # than a GD/HB iteration, so a smaller budget gives comparable wall-clock times.
+    max_iter_fo  = 2000
+    max_iter_lbm = 150
 
+    # Tuned hyperparameters
     results = run_all_three(
         X, y, theta0, nn,
-        gd_alpha=5e-4,
-        hb_alpha=5e-4, hb_beta=0.5,
+        gd_alpha=5e-2,
+        hb_alpha=1e-2, hb_beta=0.9,
         max_iter_fo=max_iter_fo,
-        lbm_kwargs=dict(lam=0.5, eps=1e-8, max_iter=max_iter_lbm,
-                        B_max=50, tr_radius=2.0, prox_weight=1.0),
+        lbm_kwargs=dict(lam=0.5, eps=1e-10, max_iter=max_iter_lbm,
+                        B_max=25, tr_radius=2.0, prox_weight=0.5),
     )
+
+    # Compute f_min for relative gap
+    f_min = min(min(results['GD']['hist']['loss']),
+                min(results['HB']['hist']['loss']),
+                min(results['LBM']['hist']['f_up']))
+    for name in ('GD', 'HB', 'LBM'):
+        results[name]['f_min'] = f_min
 
     if verbose:
         tag = f"N={N:>5}  d={d:>3}  sigma={noise_std}  cond={condition:4s}"
-        print(f"  {tag}  theta_dim={theta_dim}")
+        print(f"  {tag}  theta_dim={theta_dim}  f_min={f_min:.3e}")
         for name in ('GD', 'HB', 'LBM'):
             r = results[name]
             last = r['hist']['f_up'][-1] if name == 'LBM' else r['hist']['loss'][-1]
-            print(f"    {name:3s}: f={last:.3e}  "
+            rel = (last - f_min) / abs(f_min) if abs(f_min) > 1e-30 else 0.0
+            print(f"    {name:3s}: f={last:.3e}  rel={rel:.2e}  "
                   f"iters={r['iters']:>4}  t={r['time']:6.2f}s  "
                   f"t/it={r['time']/max(r['iters'],1)*1e3:7.3f} ms")
     return results
 
-
-# ============================================================
-# =================== SIZE SCALING ===========================
-# ============================================================
-
+# SIZE SCALING
 def size_scaling():
     print("\n========== PHASE 2a  |  SIZE SCALING ==========\n")
 
@@ -104,10 +108,7 @@ def size_scaling():
     return all_results
 
 
-# ============================================================
-# ================== NOISE SCALING ===========================
-# ============================================================
-
+# NOISE SCALING
 def noise_scaling():
     print("\n========== PHASE 2b  |  NOISE SCALING ==========\n")
 
@@ -136,11 +137,7 @@ def noise_scaling():
     plt.close()
     print("Plot saved: scaling_noise.png\n")
 
-
-# ============================================================
-# ============== CONDITIONING COMPARISON =====================
-# ============================================================
-
+# CONDITIONING COMPARISON
 def conditioning_comparison():
     print("\n========== PHASE 2c  |  CONDITIONING ==========\n")
 
@@ -151,22 +148,27 @@ def conditioning_comparison():
                                     condition=cond, m=20)
         print()
 
-    # Per-iteration loss curves (well vs ill)
+    # Per-iteration relative-suboptimality curves (well vs ill)
     fig, axes = plt.subplots(1, 2, figsize=(12, 4.5))
     for ax, cond in zip(axes, ('well', 'ill')):
         h = all_results[cond]
-        ax.semilogy(h['GD']['hist']['loss'],  label='GD')
-        ax.semilogy(h['HB']['hist']['loss'],  label='Heavy Ball')
-        ax.semilogy(h['LBM']['hist']['f_up'], label='LBM (prox)')
+        f_min = h['GD']['f_min']  # shared across algos in this instance
+        EPS = 1e-16
+        ax.semilogy((np.array(h['GD']['hist']['loss'])  - f_min) / abs(f_min) + EPS,
+                    label='GD')
+        ax.semilogy((np.array(h['HB']['hist']['loss'])  - f_min) / abs(f_min) + EPS,
+                    label='Heavy Ball')
+        ax.semilogy((np.array(h['LBM']['hist']['f_up']) - f_min) / abs(f_min) + EPS,
+                    label='LBM (prox)')
+        ax.set_ylim(1e-4, 1e3)
         ax.set_xlabel('Iteration')
-        ax.set_ylabel('Loss (log)')
+        ax.set_ylabel(r'$(f - f_{min}) / |f_{min}|$  (log)')
         ax.set_title(f'Conditioning = "{cond}"')
         ax.legend(); ax.grid(True, which='both', ls=':', alpha=0.4)
     plt.tight_layout()
     plt.savefig('scaling_conditioning.png', dpi=150)
     plt.close()
     print("Plot saved: scaling_conditioning.png\n")
-
 
 if __name__ == '__main__':
     size_scaling()

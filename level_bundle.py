@@ -45,7 +45,7 @@ def initialize(nn: TwoLayerNN,
 
     return state
 
-#  MODEL & BOUNDS
+# MODEL & BOUNDS
 def cutting_plane_model(bundle: list, x: np.ndarray) -> float:
     """
     Evaluate the cutting-plane model at a point x:
@@ -121,7 +121,7 @@ def check_stopping(f_up: float, f_low: float, eps: float) -> tuple:
     gap = f_up - f_low
     return gap, gap <= eps
 
-# QP SUBPROBLEM (STEP 1.1) 
+# QP SUBPROBLEM (STEP 1.1)
 def solve_qp_subproblem(bundle: list,
                         theta_hat: np.ndarray,
                         L_k: float,
@@ -311,15 +311,16 @@ def level_bundle_optimize(nn: TwoLayerNN,
     n         = len(theta0)
 
     history = {
-        'f_up':        [f_up],
-        'f_low':       [],
-        'gap':         [],
-        'L_k':         [],
-        'bundle_size': [len(bundle)],
-        'step_type':   [],   # 'serious' | 'null'
-        'iter_time':   [],
-        'cum_time':    [],
-        'qp_success':  [],
+        'f_up':            [f_up],
+        'f_low':           [],
+        'gap':             [],
+        'L_k':             [],
+        'bundle_size':     [len(bundle)],
+        'step_type':       [],   # 'serious' | 'null'
+        'iter_time':       [],
+        'cum_time':        [],
+        'qp_success':      [],
+        'aggr_grad_norm':  [],   # ‖ĝ_k‖ = ‖Σ λ_j g_j‖; see below
     }
 
     t_total = time.perf_counter()
@@ -371,6 +372,26 @@ def level_bundle_optimize(nn: TwoLayerNN,
         theta_next, qp_ok = solve_qp_subproblem(bundle, theta_hat, L_k,
                                                 prox_weight=prox_weight)
         history['qp_success'].append(qp_ok)
+
+        # Aggregate subgradient (Clarke-stationarity certificate)
+        # The master QP implicitly computes a convex combination of the
+        # bundle subgradients, ĝ_k = Σ_j λ_j^* g_j, with Σ λ_j^* = 1
+        # By KKT for the proximal variant:
+        #     μ (θ_{k+1} - θ̂_k) + ĝ_k = 0        =>  ĝ_k = μ (θ̂_k - θ_{k+1})
+        # For the level-set variant the same relation holds with μ replaced by the active
+        # Lagrange multiplier on the level constraint (empirically recovered as ĝ_k = (θ̂_k - θ_{k+1}) up to scale)
+        # Unlike the oracle subgradient ‖g_k‖, ‖ĝ_k‖ → 0 IS the proper stationarity certificate for
+        # non-smooth optimisation: it says that 0 is in the convex hull of the accumulated subgradients,
+        # which is the computable approximation of 0 ∈ ∂f(θ̂)
+        if prox_weight > 0.0:
+            aggr_grad = prox_weight * (theta_hat - theta_next)
+        else:
+            # Level-set variant: direction θ̂ - θ_next is parallel to ĝ_k (normal to the active
+            # face of the level set). Report its norm scaled by the Lagrange multiplier's
+            # typical magnitude; for diagnostics a dimensionless approximation is enough
+            aggr_grad = (theta_hat - theta_next)
+        aggr_norm = float(np.linalg.norm(aggr_grad))
+        history['aggr_grad_norm'].append(aggr_norm)
 
         # 5. Serious vs. null step
         f_new = nn.loss(theta_next, X, y)

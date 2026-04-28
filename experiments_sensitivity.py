@@ -1,5 +1,5 @@
 """
-Hyperparameter sensitivity analysis for the three optimisers.
+Phase 3 : hyperparameter sensitivity analysis for the three optimisers.
 All sweeps are run on the same problem (N=500, d=20, theta_dim=441)
 and from the same theta_0, so that differences are attributable to the
 hyperparameter only.
@@ -33,7 +33,7 @@ def sensitivity_GD():
     print("\n========== PHASE 3a  |  GD step size alpha ==========\n")
     nn, X, y, theta0, _ = setup()
 
-    alphas = [1e-5, 1e-4, 5e-4, 1e-3, 5e-3]
+    alphas = [1e-4, 1e-3, 5e-3, 1e-2, 5e-2, 1e-1]
     max_iter = 2000
 
     fig, axes = plt.subplots(1, 2, figsize=(12, 4.5))
@@ -55,7 +55,6 @@ def sensitivity_GD():
     plt.savefig('sens_GD_alpha.png', dpi=150); plt.close()
     print("Plot saved: sens_GD_alpha.png")
 
-
 # (b) Heavy Ball: momentum beta
 def sensitivity_HB():
     print("\n========== PHASE 3b  |  HB momentum beta ==========\n")
@@ -63,7 +62,7 @@ def sensitivity_HB():
 
     betas = [0.0, 0.2, 0.5, 0.9, 0.95]
     max_iter = 2000
-    alpha = 5e-4
+    alpha = 1e-2   # tuned step size
 
     fig, axes = plt.subplots(1, 2, figsize=(12, 4.5))
     for beta in betas:
@@ -83,8 +82,6 @@ def sensitivity_HB():
     plt.tight_layout()
     plt.savefig('sens_HB_beta.png', dpi=150); plt.close()
     print("Plot saved: sens_HB_beta.png")
-
-
 
 # (c) LBM: lambda, B_max, prox weight
 def sensitivity_LBM_lambda():
@@ -124,8 +121,8 @@ def sensitivity_LBM_Bmax():
 
     for B in B_values:
         _, hist, t = lbm_run(nn, X, y, theta0,
-                             lam=0.5, eps=1e-8, max_iter=80, B_max=B,
-                             tr_radius=2.0, prox_weight=1.0)
+                             lam=0.5, eps=1e-10, max_iter=100, B_max=B,
+                             tr_radius=2.0, prox_weight=0.5)
         it = len(hist['step_type'])
         tpi_ms = t / max(it, 1) * 1e3
         t_per_iter.append(tpi_ms)
@@ -153,12 +150,12 @@ def sensitivity_LBM_prox():
     print("\n========== PHASE 3c-iii  |  LBM proximal weight mu ==========\n")
     nn, X, y, theta0, _ = setup()
 
-    mus = [0.1, 0.5, 1.0, 5.0, 20.0]
+    mus = [0.1, 0.3, 0.5, 1.0, 3.0, 10.0]
 
     fig, ax = plt.subplots(figsize=(8, 4.5))
     for mu in mus:
         _, hist, t = lbm_run(nn, X, y, theta0,
-                             lam=0.5, eps=1e-8, max_iter=120, B_max=50,
+                             lam=0.5, eps=1e-10, max_iter=150, B_max=25,
                              tr_radius=2.0, prox_weight=mu)
         n_s = sum(1 for s in hist['step_type'] if s == 'serious')
         print(f"  mu={mu:>5.2f}: final f_up={hist['f_up'][-1]:.3e}  "

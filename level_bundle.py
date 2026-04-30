@@ -321,7 +321,13 @@ def level_bundle_optimize(nn: TwoLayerNN,
         'cum_time':        [],
         'qp_success':      [],
         'aggr_grad_norm':  [],   # ‖ĝ_k‖ = ‖Σ λ_j g_j‖; see below
+        'grad_norm':       [],   # oracle ‖g_k‖ at the current stability centre
     }
+
+    # Oracle subgradient norm at the current centre. Refreshed on serious
+    # steps (centre moves to theta_next, gradient there is g_new), held
+    # constant on null steps (centre unchanged).
+    last_grad_norm = float(np.linalg.norm(bundle[0]['g']))
 
     t_total = time.perf_counter()
 
@@ -416,6 +422,7 @@ def level_bundle_optimize(nn: TwoLayerNN,
             step_type = 'serious'
             theta_hat = theta_next.copy()
             f_up = update_upper_bound(f_up, f_new)
+            last_grad_norm = float(np.linalg.norm(g_new))
         else:
             step_type = 'null'
             # theta_hat unchanged; the fresh cut will sharpen the model
@@ -432,6 +439,7 @@ def level_bundle_optimize(nn: TwoLayerNN,
         history['f_up'].append(f_up)
         history['bundle_size'].append(len(bundle))
         history['step_type'].append(step_type)
+        history['grad_norm'].append(last_grad_norm)
         history['iter_time'].append(time.perf_counter() - t_iter)
         history['cum_time'].append(time.perf_counter() - t_total)
 

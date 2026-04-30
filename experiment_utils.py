@@ -100,31 +100,21 @@ def heavy_ball(nn, X, y, theta0, alpha=5e-4, beta=0.5,
     total = time.perf_counter() - start
     return theta, hist, total, k_last
 
-# LBM WRAPPER (AUGMENTED HISTORY)
+# LBM WRAPPER
 def lbm_run(nn, X, y, theta0,
             lam=0.5, eps=1e-8, max_iter=150, B_max=50,
             tr_radius=2.0, prox_weight=1.0):
     """
-    Thin wrapper over level_bundle_optimize that also records the
-    subgradient norm at each iterate, to match the GD/HB histories.
+    Thin wrapper over level_bundle_optimize giving it the same return
+    signature as the GD/HB runners. The history dict already includes
+    a per-iteration 'grad_norm' (oracle ‖g‖ at the stability centre),
+    recorded inside level_bundle_optimize itself.
     """
-    theta_hat, hist, t_total = level_bundle_optimize(
+    return level_bundle_optimize(
         nn, X, y, theta0,
         lam=lam, eps=eps, max_iter=max_iter, B_max=B_max,
         tr_radius=tr_radius, prox_weight=prox_weight, verbose=False,
     )
-    # Reconstruct per-iteration gradient norm at the best iterate f^{up}.
-    # The LBM's reported f_up is monotonically non-increasing; to approximate
-    # the subgradient norm curve we take ||g|| at the current stability
-    # centre whenever it is updated, else keep the previous value.
-    grad_norm_series = []
-    last_gn = float(np.linalg.norm(nn.gradient(theta0, X, y)))
-    for step in hist['step_type']:
-        if step == 'serious':
-            last_gn = float(np.linalg.norm(nn.gradient(theta_hat, X, y)))
-        grad_norm_series.append(last_gn)
-    hist['grad_norm'] = grad_norm_series
-    return theta_hat, hist, t_total
 
 # TRIPLE RUNNER
 def run_all_three(X, y, theta0, nn,

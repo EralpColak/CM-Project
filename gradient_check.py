@@ -1,10 +1,9 @@
 import numpy as np
 from neural_network import TwoLayerNN
 
-def generate_small_dataset(n=5, d=4, seed=0):
-    np.random.seed(seed)
-    X = np.random.randn(n, d)
-    true_w = np.random.randn(d)
+def generate_small_dataset(rng, n=5, d=4):
+    X = rng.standard_normal((n, d))
+    true_w = rng.standard_normal(d)
     y = X @ true_w
     return X, y
 
@@ -33,14 +32,17 @@ def run_gradient_check():
     m = 3
     lam = 1e-3
 
-    X, y = generate_small_dataset()
+    rng = np.random.default_rng(0)
+    X, y = generate_small_dataset(rng)
 
     nn = TwoLayerNN(d=d, m=m, lam=lam)
 
     theta_dim = m*d + m + m + 1
 
-    # Küçük initialization (çok önemli)
-    theta = 0.01 * np.random.randn(theta_dim)
+    # Small initialisation: keeps weights well within the linear range of ReLU,
+    # so the analytic gradient and the central-difference estimate agree to
+    # machine precision instead of being dominated by the ReLU non-smoothness.
+    theta = 0.01 * rng.standard_normal(theta_dim)
 
     grad_analytic = nn.gradient(theta, X, y)
     grad_numeric = finite_difference_gradient(nn, theta, X, y)

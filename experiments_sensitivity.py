@@ -19,7 +19,6 @@ from neural_network import TwoLayerNN
 from experiment_utils import (make_dataset, make_theta0,
                               gradient_descent, heavy_ball, lbm_run)
 
-# Shared problem
 def setup():
     d, m, N = 20, 20, 500
     nn = TwoLayerNN(d=d, m=m, lam=1e-3)
@@ -28,7 +27,6 @@ def setup():
     theta0 = make_theta0(theta_dim, seed=0)
     return nn, X, y, theta0, theta_dim
 
-# (a) Gradient Descent: alpha
 def sensitivity_GD():
     print("\n========== PHASE 3a  |  GD step size alpha ==========\n")
     nn, X, y, theta0, _ = setup()
@@ -55,7 +53,6 @@ def sensitivity_GD():
     plt.savefig('sens_GD_alpha.png', dpi=150); plt.close()
     print("Plot saved: sens_GD_alpha.png")
 
-# (b) Heavy Ball: momentum beta
 def sensitivity_HB():
     print("\n========== PHASE 3b  |  HB momentum beta ==========\n")
     nn, X, y, theta0, _ = setup()
@@ -83,7 +80,6 @@ def sensitivity_HB():
     plt.savefig('sens_HB_beta.png', dpi=150); plt.close()
     print("Plot saved: sens_HB_beta.png")
 
-# (c) LBM: lambda, B_max, prox weight
 def sensitivity_LBM_lambda():
     print("\n========== PHASE 3c-i  |  LBM level parameter lambda ==========\n")
     nn, X, y, theta0, _ = setup()

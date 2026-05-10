@@ -3,7 +3,6 @@ import time
 from scipy.optimize import linprog, minimize
 from neural_network import TwoLayerNN
 
-# INITIALIZATION
 def initialize(nn: TwoLayerNN,
                X: np.ndarray,
                y: np.ndarray,
@@ -30,7 +29,7 @@ def initialize(nn: TwoLayerNN,
     bundle = [{'x': x1.copy(), 'f': float(f1), 'g': g1.copy()}]
 
     f_up = float(f1)
-    f_low = f_up - 1.0   # placeholder; will be refined once the LP is bounded
+    f_low = -np.inf   # refined once the LP becomes bounded (after the first cut)
     gap = f_up - f_low
 
     state = {
@@ -45,7 +44,6 @@ def initialize(nn: TwoLayerNN,
 
     return state
 
-# MODEL & BOUNDS
 def cutting_plane_model(bundle: list, x: np.ndarray) -> float:
     """
     Evaluate the cutting-plane model at a point x:
@@ -62,7 +60,7 @@ def update_upper_bound(f_up: float, f_new: float) -> float:
 
 def update_lower_bound(bundle: list,
                        n: int,
-                       theta_hat: np.ndarray = None,
+                       theta_hat: np.ndarray,
                        tr_radius: float = 10.0) -> float:
     """
     Update the lower bound on f* by minimising the cutting-plane model
@@ -83,9 +81,6 @@ def update_lower_bound(bundle: list,
     subgradients, and even when it is bounded the LP minimum is attained
     very far from theta_hat - producing an unrealistically pessimistic
     f_low and an unreachable level L_k.
-
-    For theta_hat = None (or first iteration) we fall back to a box
-    centred at zero with the same radius.
     """
     c = np.zeros(n + 1)
     c[-1] = 1.0
@@ -102,12 +97,9 @@ def update_lower_bound(bundle: list,
     A_ub = np.array(A_ub)
     b_ub = np.array(b_ub)
 
-    if theta_hat is None:
-        bounds = [(-tr_radius, tr_radius)] * n + [(None, None)]
-    else:
-        bounds = [(float(theta_hat[i] - tr_radius),
-                   float(theta_hat[i] + tr_radius)) for i in range(n)] \
-                 + [(None, None)]
+    bounds = [(float(theta_hat[i] - tr_radius),
+               float(theta_hat[i] + tr_radius)) for i in range(n)] \
+             + [(None, None)]
 
     res = linprog(c, A_ub=A_ub, b_ub=b_ub, bounds=bounds,
                   method='highs', options={'disp': False})
@@ -121,7 +113,6 @@ def check_stopping(f_up: float, f_low: float, eps: float) -> tuple:
     gap = f_up - f_low
     return gap, gap <= eps
 
-# QP SUBPROBLEM (STEP 1.1)
 def solve_qp_subproblem(bundle: list,
                         theta_hat: np.ndarray,
                         L_k: float,
@@ -221,7 +212,6 @@ def solve_qp_subproblem(bundle: list,
 
     return res.x, bool(res.success)
 
-# BUNDLE MANAGEMENT (STEP 1.3)
 def prune_bundle(bundle: list,
                  theta_hat: np.ndarray,
                  B_max: int) -> list:
@@ -263,7 +253,6 @@ def prune_bundle(bundle: list,
 
     return [centre_bp] + kept_others
 
-# MAIN LOOP (STEP 1.4)
 def level_bundle_optimize(nn: TwoLayerNN,
                           X: np.ndarray,
                           y: np.ndarray,
@@ -451,20 +440,19 @@ def level_bundle_optimize(nn: TwoLayerNN,
     total_time = time.perf_counter() - t_total
     return theta_hat, history, total_time
 
-# DEMO
 if __name__ == "__main__":
 
-    np.random.seed(42)
+    rng = np.random.default_rng(42)
 
     # Small problem to eyeball the behaviour quickly
     d, m, n_samples = 10, 20, 300
-    X = np.random.randn(n_samples, d)
-    w = np.random.randn(d)
-    y = X @ w + 0.1 * np.random.randn(n_samples)
+    X = rng.standard_normal((n_samples, d))
+    w = rng.standard_normal(d)
+    y = X @ w + 0.1 * rng.standard_normal(n_samples)
 
     nn = TwoLayerNN(d=d, m=m, lam=1e-3)
     theta_dim = m * d + m + m + 1
-    theta0 = 0.01 * np.random.randn(theta_dim)
+    theta0 = 0.01 * rng.standard_normal(theta_dim)
 
     theta_hat, history, t_total = level_bundle_optimize(
         nn, X, y, theta0,

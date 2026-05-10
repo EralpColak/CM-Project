@@ -20,7 +20,8 @@ import matplotlib.pyplot as plt
 import time
 from scipy.optimize import linprog
 
-# Problem: f(theta) = || A theta - b ||_1
+from level_bundle import level_bundle_optimize
+
 class L1Problem:
     def __init__(self, A, b, lam=0.0):
         self.A = A
@@ -59,10 +60,6 @@ def solve_reference_LP(A, b):
         raise RuntimeError("reference LP failed: " + res.message)
     return res.x[:n], float(res.fun)
 
-# Import LBM
-from level_bundle import level_bundle_optimize
-
-# SUBGRADIENT METHODS (baselines)
 def subgradient_polyak(prob, theta0, f_star, max_iter=2000):
     """
     Polyak step size: alpha_k = (f(theta_k) - f_star) / ||g_k||^2.
@@ -116,16 +113,15 @@ def subgradient_diminishing(prob, theta0, alpha0=1.0, max_iter=2000):
         history["cum_time"].append(time.perf_counter() - start)
     return theta, history
 
-# EXPERIMENT
 def run_convex_experiment():
     print("\n============ CONVEX SANITY CHECK: min ||Ax - b||_1 ============\n")
 
-    np.random.seed(0)
+    rng = np.random.default_rng(0)
     n = 30
     m = 80
-    A = np.random.randn(m, n)
-    x_true = np.random.randn(n)
-    b = A @ x_true + 0.1 * np.random.randn(m)
+    A = rng.standard_normal((m, n))
+    x_true = rng.standard_normal(n)
+    b = A @ x_true + 0.1 * rng.standard_normal(m)
 
     # Reference optimum via LP
     _, f_star = solve_reference_LP(A, b)
@@ -154,7 +150,6 @@ def run_convex_experiment():
         verbose=False
     )
 
-    # final values
     f_polyak = hist_polyak['loss'][-1]
     f_dim    = hist_dim['loss'][-1]
     f_lbm    = hist_lbm['f_up'][-1]
@@ -169,7 +164,6 @@ def run_convex_experiment():
     print(f"  LBM (proximal)            : {f_lbm:.6e}   (gap: {f_lbm - f_star:.3e},  rel: {(f_lbm - f_star)/abs(f_star):.3e})")
     print(f"                              serious/null = {n_s}/{n_n}")
 
-    # plotting
     fig, axes = plt.subplots(1, 2, figsize=(12, 4.5))
 
     # Panel (a): relative suboptimality on log scale

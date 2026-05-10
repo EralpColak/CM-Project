@@ -56,7 +56,6 @@ def run_one(N, d, noise_std, condition, m=20, verbose=True):
                   f"t/it={r['time']/max(r['iters'],1)*1e3:7.3f} ms")
     return results
 
-# SIZE SCALING
 def size_scaling():
     print("\n========== PHASE 2a  |  SIZE SCALING ==========\n")
 
@@ -108,7 +107,6 @@ def size_scaling():
     return all_results
 
 
-# NOISE SCALING
 def noise_scaling():
     print("\n========== PHASE 2b  |  NOISE SCALING ==========\n")
 
@@ -137,7 +135,6 @@ def noise_scaling():
     plt.close()
     print("Plot saved: scaling_noise.png\n")
 
-# CONDITIONING COMPARISON
 def conditioning_comparison():
     print("\n========== PHASE 2c  |  CONDITIONING ==========\n")
 

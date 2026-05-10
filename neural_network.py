@@ -7,7 +7,6 @@ class TwoLayerNN:
         self.m = m
         self.lam = lam
 
-    # PARAMETER UNPACK
     def unpack(self, theta):
         d, m = self.d, self.m
 
@@ -25,7 +24,6 @@ class TwoLayerNN:
 
         return W1, b1, W2, b2
 
-    # FORWARD
     def forward(self, theta, X):
 
         W1, b1, W2, b2 = self.unpack(theta)
@@ -36,7 +34,6 @@ class TwoLayerNN:
 
         return output.squeeze(), H, Z1
 
-    # LOSS
     def loss(self, theta, X, y):
 
         n = X.shape[0]
@@ -48,7 +45,6 @@ class TwoLayerNN:
 
         return mse + reg
 
-    # GRADIENT
     def gradient(self, theta, X, y):
 
         n = X.shape[0]

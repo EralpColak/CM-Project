@@ -12,7 +12,6 @@ import time
 from neural_network import TwoLayerNN
 from level_bundle import level_bundle_optimize
 
-# DATASETS
 def make_dataset(N, d, noise_std=0.1, condition='well', seed=42):
     """
     Synthetic regression dataset  y = X w_true + noise.
@@ -46,9 +45,7 @@ def make_theta0(theta_dim, seed=0, scale=0.01):
     rng = np.random.default_rng(seed)
     return scale * rng.standard_normal(theta_dim)
 
-# TRACKED FIRST-ORDER METHODS
-def gradient_descent(nn, X, y, theta0, alpha=5e-5,
-                     max_iter=2000, tol=1e-10, record_every=1):
+def gradient_descent(nn, X, y, theta0, alpha=5e-5, max_iter=2000, tol=1e-10):
     """Gradient descent with per-iteration (loss, grad_norm, time) tracking."""
     theta = theta0.copy()
     hist = {"loss": [], "grad_norm": [], "cum_time": []}
@@ -57,10 +54,9 @@ def gradient_descent(nn, X, y, theta0, alpha=5e-5,
     for k in range(max_iter):
         g = nn.gradient(theta, X, y)
         gn = float(np.linalg.norm(g))
-        if k % record_every == 0:
-            hist["loss"].append(float(nn.loss(theta, X, y)))
-            hist["grad_norm"].append(gn)
-            hist["cum_time"].append(time.perf_counter() - start)
+        hist["loss"].append(float(nn.loss(theta, X, y)))
+        hist["grad_norm"].append(gn)
+        hist["cum_time"].append(time.perf_counter() - start)
         if gn < tol:
             k_last = k + 1
             break
@@ -70,11 +66,8 @@ def gradient_descent(nn, X, y, theta0, alpha=5e-5,
     return theta, hist, total, k_last
 
 
-def heavy_ball(nn, X, y, theta0, alpha=5e-4, beta=0.5,
-               max_iter=2000, tol=1e-10, record_every=1):
-    """
-    Heavy Ball with per-iteration (loss, grad_norm, time) tracking.
-    """
+def heavy_ball(nn, X, y, theta0, alpha=5e-4, beta=0.5, max_iter=2000, tol=1e-10):
+    """Heavy Ball with per-iteration (loss, grad_norm, time) tracking."""
     theta_prev = theta0.copy()
     theta = theta0.copy()
     hist = {"loss": [], "grad_norm": [], "cum_time": []}
@@ -83,10 +76,9 @@ def heavy_ball(nn, X, y, theta0, alpha=5e-4, beta=0.5,
     for k in range(max_iter):
         g = nn.gradient(theta, X, y)
         gn = float(np.linalg.norm(g))
-        if k % record_every == 0:
-            hist["loss"].append(float(nn.loss(theta, X, y)))
-            hist["grad_norm"].append(gn)
-            hist["cum_time"].append(time.perf_counter() - start)
+        hist["loss"].append(float(nn.loss(theta, X, y)))
+        hist["grad_norm"].append(gn)
+        hist["cum_time"].append(time.perf_counter() - start)
         if gn < tol:
             k_last = k + 1
             break
@@ -100,7 +92,6 @@ def heavy_ball(nn, X, y, theta0, alpha=5e-4, beta=0.5,
     total = time.perf_counter() - start
     return theta, hist, total, k_last
 
-# LBM WRAPPER
 def lbm_run(nn, X, y, theta0,
             lam=0.5, eps=1e-8, max_iter=150, B_max=50,
             tr_radius=2.0, prox_weight=1.0):
@@ -116,7 +107,6 @@ def lbm_run(nn, X, y, theta0,
         tr_radius=tr_radius, prox_weight=prox_weight, verbose=False,
     )
 
-# TRIPLE RUNNER
 def run_all_three(X, y, theta0, nn,
                   gd_alpha=5e-5,
                   hb_alpha=5e-4, hb_beta=0.5,

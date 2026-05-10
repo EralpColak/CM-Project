@@ -2,19 +2,16 @@ import numpy as np
 import matplotlib.pyplot as plt
 import time
 
-# QUADRATIC PROBLEM
-def generate_quadratic_problem(p=50, seed=42):
-    np.random.seed(seed)
-    M = np.random.randn(p, p)
+def generate_quadratic_problem(rng, p=50):
+    M = rng.standard_normal((p, p))
     A = M.T @ M + 1.0 * np.eye(p)
-    b = np.random.randn(p)
+    b = rng.standard_normal(p)
     theta_star = np.linalg.solve(A, b)
     return A, b, theta_star
 
 def quadratic_gradient(theta, A, b):
     return A @ theta - b
 
-# OPTIMIZERS
 def gradient_descent(grad_func, theta0, args,
                      max_iter=8000, tol=1e-8,
                      alpha=1e-3, theta_star=None):
@@ -66,15 +63,14 @@ def heavy_ball(grad_func, theta0, args,
 
     return theta_curr, history, k+1
 
-# EXPERIMENT
 def run_quadratic_experiment():
 
     print("\n================ QUADRATIC EXPERIMENT (p=50) ================\n")
 
-    A, b, theta_star = generate_quadratic_problem(p=50)
-    theta0 = np.random.randn(A.shape[0])
+    rng = np.random.default_rng(42)
+    A, b, theta_star = generate_quadratic_problem(rng, p=50)
+    theta0 = rng.standard_normal(A.shape[0])
 
-    # CONDITION NUMBER
     eigs = np.linalg.eigvalsh(A)
     L = np.max(eigs)
     mu = np.min(eigs)
@@ -84,7 +80,6 @@ def run_quadratic_experiment():
     print("mu =", mu)
     print("Condition number κ =", kappa)
 
-    # OPTIMAL PARAMETERS
     alpha_gd_opt = 2.0 / (L + mu)
     alpha_hb_opt = 4.0 / ((np.sqrt(L) + np.sqrt(mu))**2)
     beta_hb_opt = ((np.sqrt(L) - np.sqrt(mu)) /
@@ -94,8 +89,6 @@ def run_quadratic_experiment():
     print("alpha_GD* =", alpha_gd_opt)
     print("alpha_HB* =", alpha_hb_opt)
     print("beta_HB* =", beta_hb_opt)
-
-    # RUN ALGORITHMS
 
     # GD manual
     start = time.perf_counter()
@@ -122,13 +115,11 @@ def run_quadratic_experiment():
     )
     t_hb_opt = time.perf_counter() - start
 
-    # FINAL DISTANCES
     print("\nFinal distances:")
     print("GD (manual):", np.linalg.norm(theta_gd_manual - theta_star))
     print("GD (optimal):", np.linalg.norm(theta_gd_opt - theta_star))
     print("HB (optimal):", np.linalg.norm(theta_hb_opt - theta_star))
 
-    # EMPIRICAL RATE
     def estimate_rate(history, label):
 
         distances = np.array(history["distance"]) + 1e-14
@@ -152,7 +143,6 @@ def run_quadratic_experiment():
     rho_gd_opt = estimate_rate(hist_gd_opt, "GD optimal")
     rho_hb_opt = estimate_rate(hist_hb_opt, "HB optimal")
 
-    # THEORETICAL RATE
     rho_gd_theory = (kappa - 1) / (kappa + 1)
     rho_hb_theory = (np.sqrt(kappa) - 1) / (np.sqrt(kappa) + 1)
 
@@ -160,7 +150,6 @@ def run_quadratic_experiment():
     print("rho_GD_theory =", rho_gd_theory)
     print("rho_HB_theory =", rho_hb_theory)
 
-    # CPU TIME
     print("\nCPU Time Results:")
     print("GD (manual):", t_gd_manual,
           "| iterations:", it_gd_manual)
@@ -174,7 +163,6 @@ def run_quadratic_experiment():
     print("GD (optimal):", t_gd_opt / it_gd_opt)
     print("HB (optimal):", t_hb_opt / it_hb_opt)
 
-    # PLOT
     plt.figure()
     plt.semilogy(hist_gd_manual["distance"], label="GD (manual)")
     plt.semilogy(hist_gd_opt["distance"], label="GD (optimal)")
@@ -183,7 +171,10 @@ def run_quadratic_experiment():
     plt.xlabel("Iteration")
     plt.ylabel("Distance to optimum (log scale)")
     plt.legend()
-    plt.show()
+    plt.tight_layout()
+    plt.savefig("quadratic_test.png", dpi=150)
+    plt.close()
+    print("\nPlot saved: quadratic_test.png")
 
 if __name__ == "__main__":
     run_quadratic_experiment()

@@ -15,8 +15,6 @@ Core modules:
 
     neural_network.py        TwoLayerNN: forward, loss, gradient (backprop through ReLU,
                              with σ'(0) = 0 convention).
-    heavy_ball_optimizer.py  Standalone Heavy Ball implementation kept for the
-                             gradient_check.py import.
     level_bundle.py          Level Bundle Method (full implementation):
                               - level-set and proximal variants
                               - LP for f_low with infinity-norm trust region
@@ -55,8 +53,6 @@ Experiment scripts (each writes one or more PNG plots):
     experiments_sensitivity.py   Phase 3: hyperparameter sensitivity for each
                                  optimiser (α for GD, β for HB, λ / B_max / μ
                                  for LBM). Generates Figures 5–9.
-
-    test.py                  Scratch / not part of the submission.
 
 ## How to run
 

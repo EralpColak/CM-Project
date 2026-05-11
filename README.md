@@ -54,6 +54,25 @@ Experiment scripts (each writes one or more PNG plots):
                                  optimiser (α for GD, β for HB, λ / B_max / μ
                                  for LBM). Generates Figures 5–9.
 
+## Data
+
+All experiments use synthetic data generated on the fly — no files are
+read from disk. The main NN experiments share a single function:
+
+    experiment_utils.make_dataset(N, d, noise_std=0.1, condition='well', seed=42)
+
+which produces a linear-regression instance
+
+    X ∈ R^{N×d},   w_true ∈ R^{d},   y = X w_true + noise_std · ξ,   ξ ~ N(0, I)
+
+with the seed fixed at 42 for reproducibility. The `condition='ill'`
+option additionally scales the columns of X by a geometric sequence
+from 1 down to 10⁻³, giving an ill-conditioned input covariance.
+
+The convex and quadratic sanity-check experiments
+(`experiments_convex.py`, `experiments_quadratic.py`) build their own
+problem instances locally — see the top of each script.
+
 ## How to run
 
 Approximate runtime on an ordinary CPU:

@@ -1,0 +1,7 @@
+__pycache__/
+*.pyc
+.venv/
+*.docx
+*.pptx
+*.bak
+.DS_Store
